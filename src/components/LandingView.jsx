@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { useOrder } from '../context/OrderContext';
 import { FLAVORS } from '../data/flavors';
+import { formatRupiah } from '../utils/formatters';
 import FlavorIllustration from './FlavorIllustration';
 import { ArrowRight, Calendar } from 'lucide-react';
 
 export default function LandingView() {
-  const { startQuiz, poSettings } = useOrder();
+  const { startQuiz, poSettings, getFlavorPrice } = useOrder();
   const [previewFlavorId, setPreviewFlavorId] = useState('coklat');
   const activePreviewFlavor = FLAVORS.find(f => f.id === previewFlavorId) || FLAVORS[2];
+  const minFlavorPrice = Math.min(...FLAVORS.map(f => getFlavorPrice(f.id)));
 
   return (
     <div className="w-full pb-16 pt-6 lg:pt-10 space-y-12 animate-fade-in">
@@ -74,7 +76,7 @@ export default function LandingView() {
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </button>
               <span className="text-xs font-medium text-stone-500">
-                Harga mulai <strong className="text-[#2C1810]">Rp 9.000</strong> / porsi
+                Harga mulai <strong className="text-[#2C1810]">{formatRupiah(minFlavorPrice)}</strong> / porsi
               </span>
             </div>
 
@@ -120,7 +122,7 @@ export default function LandingView() {
                 </h3>
               </div>
               <span className="text-xs font-bold text-[#2C1810] bg-[#FAF6F0] px-3 py-1 rounded-full border border-stone-200">
-                Rp 9.000
+                {formatRupiah(getFlavorPrice(activePreviewFlavor.id))}
               </span>
             </div>
 
@@ -209,7 +211,7 @@ export default function LandingView() {
                     </h3>
                   </div>
                   <span className="text-xs font-bold text-[#2C1810] bg-[#FAF6F0] px-2.5 py-1 rounded-md border border-stone-200 shrink-0">
-                    Rp 9.000
+                    {formatRupiah(getFlavorPrice(flavor.id))}
                   </span>
                 </div>
 

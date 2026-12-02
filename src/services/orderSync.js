@@ -205,6 +205,7 @@ export async function syncStoreConfigToGoogleSheets(configObj) {
     isPoActive: configObj.isPoActive !== false,
     soldOutFlavors: configObj.soldOutFlavors || [],
     soldOutToppings: configObj.soldOutToppings || [],
+    priceConfig: configObj.priceConfig || null,
     updatedAt: Date.now(),
   });
 

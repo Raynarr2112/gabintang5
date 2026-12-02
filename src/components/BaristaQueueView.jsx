@@ -11,6 +11,7 @@ import QRISSettingsModal from './QRISSettingsModal';
 import CashChangeCalculatorModal from './CashChangeCalculatorModal';
 import POSettingsModal from './POSettingsModal';
 import ProofViewerModal from './ProofViewerModal';
+import PriceManagementModal from './PriceManagementModal';
 import { isSoundEnabled, setSoundEnabled, playOrderChime } from '../utils/audioAlert';
 import { createOrderReadyWhatsAppUrl, normalizeWhatsAppNumber } from '../utils/whatsapp';
 import {
@@ -33,6 +34,7 @@ import {
   QrCode,
   Banknote,
   Camera,
+  Tag,
 } from 'lucide-react';
 
 export default function BaristaQueueView() {
@@ -54,6 +56,7 @@ export default function BaristaQueueView() {
   const [exportSuccess, setExportSuccess] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isStockModalOpen, setIsStockModalOpen] = useState(false);
+  const [isPriceModalOpen, setIsPriceModalOpen] = useState(false);
   const [isQrisModalOpen, setIsQrisModalOpen] = useState(false);
   const [isPoModalOpen, setIsPoModalOpen] = useState(false);
   const [cashOrderToPay, setCashOrderToPay] = useState(null);
@@ -218,6 +221,17 @@ export default function BaristaQueueView() {
                 {soldOutFlavors.length + soldOutToppings.length} habis
               </span>
             )}
+          </button>
+
+          {/* Price Management Button */}
+          <button
+            type="button"
+            onClick={() => setIsPriceModalOpen(true)}
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-stone-300 bg-white hover:border-[#2C1810] text-[#2C1810] transition-all active:scale-95 cursor-pointer"
+            title="Atur Harga Dasar Menu & Topping"
+          >
+            <Tag className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Atur Harga</span>
           </button>
 
           {/* Sound Alert Toggle Button */}
@@ -774,6 +788,12 @@ export default function BaristaQueueView() {
       <StockManagementModal
         isOpen={isStockModalOpen}
         onClose={() => setIsStockModalOpen(false)}
+      />
+
+      {/* Price Management Modal */}
+      <PriceManagementModal
+        isOpen={isPriceModalOpen}
+        onClose={() => setIsPriceModalOpen(false)}
       />
 
       {/* Sync Settings Modal */}

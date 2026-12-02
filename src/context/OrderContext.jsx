@@ -22,6 +22,14 @@ import {
 } from '../services/orderSync';
 import { playOrderChime } from '../utils/audioAlert';
 import { getPoSettings, savePoSettings, calculateSlotRemainingQuota } from '../utils/poSettings';
+import {
+  PRICE_SETTINGS_KEY,
+  getPriceConfig,
+  savePriceConfig,
+  normalizePriceConfig,
+  resolveFlavorPrice,
+  resolveToppingPrice,
+} from '../utils/priceSettings';
 
 const OrderContext = createContext();
 
@@ -202,6 +210,7 @@ export function OrderProvider({ children }) {
         isPoActive: poSettings?.isPoActive !== false,
         soldOutFlavors: next,
         soldOutToppings,
+        priceConfig,
       });
       return next;
     });
@@ -223,10 +232,30 @@ export function OrderProvider({ children }) {
         isPoActive: poSettings?.isPoActive !== false,
         soldOutFlavors,
         soldOutToppings: next,
+        priceConfig,
       });
       return next;
     });
   };
+
+  // Dynamic Menu & Topping Prices (editable by Admin, synced across devices)
+  const [priceConfig, setPriceConfig] = useState(() => getPriceConfig());
+
+  const updatePriceConfig = (newConfig) => {
+    lastLocalConfigUpdateTimestamp = Date.now();
+    const normalized = savePriceConfig(newConfig);
+    setPriceConfig(normalized);
+    syncStoreConfigToGoogleSheets({
+      isBoothActive: poSettings?.isBoothActive !== false,
+      isPoActive: poSettings?.isPoActive !== false,
+      soldOutFlavors,
+      soldOutToppings,
+      priceConfig: normalized,
+    });
+  };
+
+  const getFlavorPrice = (flavorId) => resolveFlavorPrice(priceConfig, flavorId);
+  const getToppingPrice = (toppingId) => resolveToppingPrice(priceConfig, toppingId);
 
   // Quiz state
   const [quizAnswers, setQuizAnswers] = useState({});
@@ -255,6 +284,7 @@ export function OrderProvider({ children }) {
       isPoActive: newSettings.isPoActive !== false,
       soldOutFlavors,
       soldOutToppings,
+      priceConfig,
     });
   };
 
@@ -309,6 +339,10 @@ export function OrderProvider({ children }) {
       } else if (e.key === PO_SETTINGS_STORAGE_KEY) {
         try {
           setPoSettings(getPoSettings());
+        } catch {}
+      } else if (e.key === PRICE_SETTINGS_KEY) {
+        try {
+          setPriceConfig(getPriceConfig());
         } catch {}
       }
     };
@@ -417,6 +451,16 @@ export function OrderProvider({ children }) {
                   : parsedConfig.soldOutToppings
               );
             }
+            if (parsedConfig.priceConfig && typeof parsedConfig.priceConfig === 'object') {
+              const incomingPrices = normalizePriceConfig(parsedConfig.priceConfig);
+              setPriceConfig(prev => {
+                if (JSON.stringify(prev) === JSON.stringify(incomingPrices)) {
+                  return prev;
+                }
+                savePriceConfig(incomingPrices);
+                return incomingPrices;
+              });
+            }
           }
         } catch {
           // ignore malformed config JSON
@@ -484,14 +528,12 @@ export function OrderProvider({ children }) {
     };
   }, []);
 
-  // Calculate live total price for current customization
+  // Calculate live total price for current customization (uses dynamic Admin prices)
   const calculateTotal = (flavor = recommendedFlavor, config = customization) => {
-    const sizeObj = SIZE_OPTIONS.find(s => s.id === config.size) || SIZE_OPTIONS[0];
-    let total = sizeObj.price;
+    let total = resolveFlavorPrice(priceConfig, flavor?.id);
 
-    config.toppings.forEach(topId => {
-      const topObj = TOPPINGS.find(t => t.id === topId);
-      if (topObj) total += topObj.price;
+    (config.toppings || []).forEach(topId => {
+      total += resolveToppingPrice(priceConfig, topId);
     });
 
     return total;
@@ -732,6 +774,10 @@ export function OrderProvider({ children }) {
         poSettings,
         updatePoSettings,
         calculateSlotRemainingQuota,
+        priceConfig,
+        updatePriceConfig,
+        getFlavorPrice,
+        getToppingPrice,
       }}
     >
       {children}

@@ -31,6 +31,8 @@ export default function OrderModal() {
     poSettings,
     orderQueue,
     calculateSlotRemainingQuota,
+    getFlavorPrice,
+    getToppingPrice,
   } = useOrder();
 
   const isBoothOpen = poSettings?.isBoothActive !== false;
@@ -170,7 +172,7 @@ export default function OrderModal() {
                 </p>
               </div>
               <span className="font-fredoka font-bold text-sm text-[#2C1810]">
-                {formatRupiah(sizeObj.price)}
+                {formatRupiah(getFlavorPrice(recommendedFlavor.id))}
               </span>
             </div>
 
@@ -183,7 +185,7 @@ export default function OrderModal() {
                 {selectedToppingObjs.map(t => (
                   <div key={t.id} className="flex items-center justify-between text-xs text-stone-700 pl-1">
                     <span>{t.name}</span>
-                    <span className="font-semibold text-[#2C1810]">+{formatRupiah(t.price)}</span>
+                    <span className="font-semibold text-[#2C1810]">+{formatRupiah(getToppingPrice(t.id))}</span>
                   </div>
                 ))}
               </div>

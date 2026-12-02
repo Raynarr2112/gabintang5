@@ -18,6 +18,8 @@ export default function RecommendationView() {
     setIsOrderModalOpen,
     soldOutFlavors,
     soldOutToppings,
+    getFlavorPrice,
+    getToppingPrice,
   } = useOrder();
 
   const [isManualMenuOpen, setIsManualMenuOpen] = useState(false);
@@ -186,7 +188,7 @@ export default function RecommendationView() {
               </p>
             </div>
             <span className="font-fredoka font-bold text-sm sm:text-base text-[#2C1810]">
-              {formatRupiah(9000)}
+              {formatRupiah(getFlavorPrice(recommendedFlavor.id))}
             </span>
           </div>
 
@@ -217,11 +219,18 @@ export default function RecommendationView() {
           {/* Grouped Toppings (2 columns per group on Tablet/Laptop) */}
           <div className="space-y-4">
             {[
-              { key: 'tabur', label: 'Topping Tabur', priceText: '+Rp 2.000' },
-              { key: 'buah', label: 'Topping Buah', priceText: '+Rp 3.000' },
-              { key: 'selai', label: 'Topping Selai', priceText: '+Rp 1.000' },
+              { key: 'tabur', label: 'Topping Tabur' },
+              { key: 'buah', label: 'Topping Buah' },
+              { key: 'selai', label: 'Topping Selai' },
             ].map(group => {
               const groupToppings = TOPPINGS.filter(t => t.category === group.key);
+              const groupPrices = groupToppings.map(t => getToppingPrice(t.id));
+              const minGroupPrice = Math.min(...groupPrices);
+              const maxGroupPrice = Math.max(...groupPrices);
+              const groupPriceText =
+                minGroupPrice === maxGroupPrice
+                  ? `+${formatRupiah(minGroupPrice)}`
+                  : `+${formatRupiah(minGroupPrice)} – ${formatRupiah(maxGroupPrice)}`;
               return (
                 <div key={group.key} className="space-y-2">
                   <div className="flex items-center justify-between px-1">
@@ -229,13 +238,14 @@ export default function RecommendationView() {
                       {group.label}
                     </span>
                     <span className="text-[11px] font-semibold text-stone-600 bg-[#FAF6F0] px-2.5 py-0.5 rounded-md border border-stone-200">
-                      {group.priceText}
+                      {groupPriceText}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {groupToppings.map(topping => {
                       const isSoldOut = soldOutToppings?.includes(topping.id);
                       const isChecked = customization.toppings.includes(topping.id);
+                      const toppingPrice = getToppingPrice(topping.id);
                       return (
                         <div
                           key={topping.id}
@@ -264,7 +274,7 @@ export default function RecommendationView() {
                                 )}
                               </div>
                               <span className="text-[11px] font-medium text-stone-500">
-                                +{formatRupiah(topping.price)}
+                                +{formatRupiah(toppingPrice)}
                               </span>
                             </div>
                           </div>
