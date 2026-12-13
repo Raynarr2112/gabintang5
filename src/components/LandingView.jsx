@@ -10,6 +10,11 @@ export default function LandingView() {
   const [previewFlavorId, setPreviewFlavorId] = useState('coklat');
   const activePreviewFlavor = FLAVORS.find(f => f.id === previewFlavorId) || FLAVORS[2];
   const minFlavorPrice = Math.min(...FLAVORS.map(f => getFlavorPrice(f.id)));
+  const poDaysText =
+    (poSettings?.sessions || [])
+      .map(s => String(s?.name || '').replace(/^Hari\s+/i, '').trim())
+      .filter(Boolean)
+      .join(' / ') || 'Rabu / Kamis';
 
   return (
     <div className="w-full pb-16 pt-6 lg:pt-10 space-y-12 animate-fade-in">
@@ -53,15 +58,15 @@ export default function LandingView() {
               {poSettings?.isPoActive !== false && (
                 <span className="inline-flex items-center gap-1.5 text-[11px] bg-rose-50 text-[#C83E4D] border border-rose-200 font-bold px-2.5 py-1 rounded-full">
                   <Calendar className="w-3 h-3" />
-                  <span>Open Pre-Order (Senin / Selasa)</span>
+                  <span>Open Pre-Order ({poDaysText})</span>
                 </span>
               )}
             </div>
 
             <p className="text-xs text-stone-600 text-left leading-relaxed">
               {poSettings?.isBoothActive !== false
-                ? <>Bisa <strong className="text-stone-800">pesan &amp; ambil langsung di kasir Booth</strong> sekarang, atau ikut <strong className="text-stone-800">Pre-Order Mingguan</strong> (Produksi Sabtu &bull; Ready Senin / Selasa).</>
-                : <>Pemesanan Pre-Order <strong className="text-stone-800">Rabu – Jumat</strong> &bull; Produksi <strong className="text-stone-800">Sabtu</strong> &bull; Pengantaran <strong className="text-stone-800">Senin / Selasa</strong>.</>}
+                ? <>Bisa <strong className="text-stone-800">pesan &amp; ambil langsung di kasir Booth</strong> sekarang, atau ikut <strong className="text-stone-800">Pre-Order</strong> dengan penerimaan <strong className="text-stone-800">Hari {poDaysText}</strong>.</>
+                : <>Pemesanan <strong className="text-stone-800">Pre-Order</strong> untuk penerimaan <strong className="text-stone-800">Hari {poDaysText}</strong>.</>}
             </p>
           </div>
 

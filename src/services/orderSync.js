@@ -203,8 +203,17 @@ export async function syncStoreConfigToGoogleSheets(configObj) {
   const encodedNotes = JSON.stringify({
     isBoothActive: configObj.isBoothActive !== false,
     isPoActive: configObj.isPoActive !== false,
+    poSettings: configObj.poSettings
+      ? {
+          eventName: configObj.poSettings.eventName,
+          eventDate: configObj.poSettings.eventDate,
+          pickupDeadline: configObj.poSettings.pickupDeadline,
+          sessions: configObj.poSettings.sessions,
+        }
+      : null,
     soldOutFlavors: configObj.soldOutFlavors || [],
     soldOutToppings: configObj.soldOutToppings || [],
+    flavorStocks: configObj.flavorStocks || null,
     priceConfig: configObj.priceConfig || null,
     updatedAt: Date.now(),
   });

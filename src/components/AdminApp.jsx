@@ -150,7 +150,7 @@ function AdminLayout() {
             <span>GABINTANG5 Admin Panel</span>
           </div>
           <p className="text-[11px] text-stone-500">
-            Kelola antrean Pre-Order Senin &amp; Selasa, verifikasi bukti bayar, dan unduh laporan Excel.
+            Kelola antrean Pre-Order Rabu &amp; Kamis, verifikasi bukti bayar, dan unduh laporan Excel.
           </p>
         </div>
       </footer>

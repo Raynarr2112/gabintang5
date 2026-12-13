@@ -72,7 +72,7 @@ export default function POSettingsModal({ isOpen, onClose }) {
                 Pengaturan Jadwal Pre-Order (PO)
               </h3>
               <p className="text-xs text-icechoco-600">
-                Open PO Rabu - Jumat &bull; Produksi Sabtu &bull; Ready Senin / Selasa
+                Penerimaan Pre-Order Hari Rabu &amp; Hari Kamis
               </p>
             </div>
           </div>
@@ -124,7 +124,7 @@ export default function POSettingsModal({ isOpen, onClose }) {
               </p>
               <p className="text-xs text-icechoco-600">
                 {form.isPoActive
-                  ? 'Aktif — konsumen bisa pesan PO & pilih hari Senin / Selasa'
+                  ? 'Aktif — konsumen bisa pesan PO & pilih hari penerimaan'
                   : 'Nonaktif — konsumen hanya bisa beli langsung'}
               </p>
             </div>
@@ -146,23 +146,23 @@ export default function POSettingsModal({ isOpen, onClose }) {
           {/* Event Details */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-icechoco-800">Jadwal Open PO</label>
+              <label className="text-xs font-bold text-icechoco-800">Judul Pre-Order</label>
               <input
                 type="text"
                 value={form.eventName}
                 onChange={e => setForm(f => ({ ...f, eventName: e.target.value }))}
-                placeholder="Misal: Open PO Rabu - Jumat"
+                placeholder="Misal: Open Pre-Order"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-cream-300 text-xs font-medium focus:outline-none focus:border-rose-400"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-icechoco-800">Info Produksi &amp; Pengantaran</label>
+              <label className="text-xs font-bold text-icechoco-800">Info Hari Penerimaan</label>
               <input
                 type="text"
                 value={form.eventDate}
                 onChange={e => setForm(f => ({ ...f, eventDate: e.target.value }))}
-                placeholder="Misal: Produksi Sabtu • Pengantaran Senin / Selasa"
+                placeholder="Misal: Penerimaan Hari Rabu / Kamis"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-cream-300 text-xs font-medium focus:outline-none focus:border-rose-400"
               />
             </div>
@@ -171,7 +171,7 @@ export default function POSettingsModal({ isOpen, onClose }) {
           {/* Sessions & Quotas */}
           <div className="space-y-2 pt-1">
             <label className="text-xs font-bold text-icechoco-900 uppercase tracking-wider block">
-              Pilihan Hari Penerimaan Konsumen (Senin / Selasa) &amp; Kuota:
+              Pilihan Hari Penerimaan Konsumen &amp; Kuota:
             </label>
 
             <div className="space-y-2.5">

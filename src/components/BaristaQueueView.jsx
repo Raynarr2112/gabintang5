@@ -12,6 +12,7 @@ import CashChangeCalculatorModal from './CashChangeCalculatorModal';
 import POSettingsModal from './POSettingsModal';
 import ProofViewerModal from './ProofViewerModal';
 import PriceManagementModal from './PriceManagementModal';
+import { DEFAULT_PO_SETTINGS, doesOrderMatchPoSession } from '../utils/poSettings';
 import { isSoundEnabled, setSoundEnabled, playOrderChime } from '../utils/audioAlert';
 import { createOrderReadyWhatsAppUrl, normalizeWhatsAppNumber } from '../utils/whatsapp';
 import {
@@ -82,6 +83,16 @@ export default function BaristaQueueView() {
     }
   };
 
+  const poSessions =
+    Array.isArray(poSettings?.sessions) && poSettings.sessions.length > 0
+      ? poSettings.sessions
+      : DEFAULT_PO_SETTINGS.sessions;
+
+  const sessionCounts = {};
+  poSessions.forEach(sess => {
+    sessionCounts[sess.id] = orderQueue.filter(o => doesOrderMatchPoSession(o, sess)).length;
+  });
+
   const counts = {
     all: orderQueue.length,
     pending: orderQueue.filter(o => o.status === 'pending').length,
@@ -89,12 +100,6 @@ export default function BaristaQueueView() {
     selesai: orderQueue.filter(o => o.status === 'selesai').length,
     regular: orderQueue.filter(o => o.orderType !== 'po').length,
     po: orderQueue.filter(o => o.orderType === 'po').length,
-    poSenin: orderQueue.filter(
-      o => o.orderType === 'po' && (o.poSessionId === 'hari-senin' || (o.poSessionName || '').toLowerCase().includes('senin'))
-    ).length,
-    poSelasa: orderQueue.filter(
-      o => o.orderType === 'po' && (o.poSessionId === 'hari-selasa' || (o.poSessionName || '').toLowerCase().includes('selasa'))
-    ).length,
   };
 
   const totalOmzet = orderQueue.reduce((sum, o) => sum + (o.totalPrice || 0), 0);
@@ -103,19 +108,18 @@ export default function BaristaQueueView() {
 
   const filteredOrders = orderQueue.filter(order => {
     const matchesStatus = activeTab === 'all' || order.status === activeTab;
-    const isSenin =
-      order.orderType === 'po' &&
-      (order.poSessionId === 'hari-senin' || (order.poSessionName || '').toLowerCase().includes('senin'));
-    const isSelasa =
-      order.orderType === 'po' &&
-      (order.poSessionId === 'hari-selasa' || (order.poSessionName || '').toLowerCase().includes('selasa'));
 
-    const matchesType =
-      orderTypeFilter === 'all' ||
-      (orderTypeFilter === 'po' && order.orderType === 'po') ||
-      (orderTypeFilter === 'po-senin' && isSenin) ||
-      (orderTypeFilter === 'po-selasa' && isSelasa) ||
-      (orderTypeFilter === 'regular' && order.orderType !== 'po');
+    let matchesType = true;
+    if (orderTypeFilter === 'regular') {
+      matchesType = order.orderType !== 'po';
+    } else if (orderTypeFilter === 'po') {
+      matchesType = order.orderType === 'po';
+    } else if (orderTypeFilter.startsWith('po-session:')) {
+      const targetId = orderTypeFilter.slice('po-session:'.length);
+      const targetSession = poSessions.find(s => s.id === targetId);
+      matchesType = targetSession ? doesOrderMatchPoSession(order, targetSession) : false;
+    }
+
     return matchesStatus && matchesType;
   });
 
@@ -164,7 +168,7 @@ export default function BaristaQueueView() {
             Antrean Booth &amp; Pre-Order
           </h1>
           <p className="text-xs sm:text-sm text-stone-600">
-            Kelola antrean beli langsung di booth, jadwal PO Senin &amp; Selasa, serta laporan Excel.
+            Kelola antrean beli langsung di booth, jadwal PO Rabu &amp; Kamis, serta laporan Excel.
           </p>
         </div>
 
@@ -201,7 +205,7 @@ export default function BaristaQueueView() {
             type="button"
             onClick={() => setIsPoModalOpen(true)}
             className="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-stone-300 bg-white hover:border-[#2C1810] text-[#2C1810] transition-all active:scale-95 cursor-pointer"
-            title="Atur Jadwal & Kuota Pre-Order (Senin / Selasa)"
+            title="Atur Jadwal & Kuota Pre-Order (Rabu / Kamis)"
           >
             <span>🗓️</span>
             <span>Atur PO</span>
@@ -324,43 +328,35 @@ export default function BaristaQueueView() {
           </div>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setOrderTypeFilter(orderTypeFilter === 'po-senin' ? 'all' : 'po-senin')}
-          className={`p-4 rounded-2xl border text-left transition-all active:scale-[0.99] ${
-            orderTypeFilter === 'po-senin'
-              ? 'bg-[#C83E4D] text-white border-[#C83E4D]'
-              : 'bg-white border-stone-200/90 hover:border-[#2C1810] text-[#2C1810]'
-          }`}
-        >
-          <span className={`text-[11px] font-bold uppercase tracking-wider block ${
-            orderTypeFilter === 'po-senin' ? 'text-rose-100' : 'text-stone-500'
-          }`}>
-            📅 PO Hari Senin
-          </span>
-          <div className="font-fredoka text-xl sm:text-2xl font-bold mt-1">
-            {counts.poSenin} <span className="text-xs font-medium opacity-80">porsi</span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setOrderTypeFilter(orderTypeFilter === 'po-selasa' ? 'all' : 'po-selasa')}
-          className={`col-span-2 lg:col-span-1 p-4 rounded-2xl border text-left transition-all active:scale-[0.99] ${
-            orderTypeFilter === 'po-selasa'
-              ? 'bg-[#C83E4D] text-white border-[#C83E4D]'
-              : 'bg-white border-stone-200/90 hover:border-[#2C1810] text-[#2C1810]'
-          }`}
-        >
-          <span className={`text-[11px] font-bold uppercase tracking-wider block ${
-            orderTypeFilter === 'po-selasa' ? 'text-rose-100' : 'text-stone-500'
-          }`}>
-            🗓️ PO Hari Selasa
-          </span>
-          <div className="font-fredoka text-xl sm:text-2xl font-bold mt-1">
-            {counts.poSelasa} <span className="text-xs font-medium opacity-80">porsi</span>
-          </div>
-        </button>
+        {poSessions.map((sess, idx) => {
+          const filterKey = `po-session:${sess.id}`;
+          const isSelected = orderTypeFilter === filterKey;
+          const isLastOdd = idx === poSessions.length - 1 && poSessions.length % 2 === 0;
+          return (
+            <button
+              key={sess.id}
+              type="button"
+              onClick={() => setOrderTypeFilter(isSelected ? 'all' : filterKey)}
+              className={`${isLastOdd ? 'col-span-2 lg:col-span-1 ' : ''}p-4 rounded-2xl border text-left transition-all active:scale-[0.99] ${
+                isSelected
+                  ? 'bg-[#C83E4D] text-white border-[#C83E4D]'
+                  : 'bg-white border-stone-200/90 hover:border-[#2C1810] text-[#2C1810]'
+              }`}
+            >
+              <span
+                className={`text-[11px] font-bold uppercase tracking-wider block ${
+                  isSelected ? 'text-rose-100' : 'text-stone-500'
+                }`}
+              >
+                {sess.icon || '📅'} PO {sess.name}
+              </span>
+              <div className="font-fredoka text-xl sm:text-2xl font-bold mt-1">
+                {sessionCounts[sess.id] || 0}{' '}
+                <span className="text-xs font-medium opacity-80">porsi</span>
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {/* Combined Filter Bar: Status Tabs Left & Type Filter Right on Laptop */}
@@ -395,14 +391,16 @@ export default function BaristaQueueView() {
           ))}
         </div>
 
-        {/* Order Type & Day Filter: Semua, Booth, PO Senin, PO Selasa */}
+        {/* Order Type & Day Filter: Semua, Booth, & Dynamic PO Days */}
         <div className="flex items-center gap-1.5 text-xs overflow-x-auto no-scrollbar">
           <span className="text-[11px] font-semibold text-stone-500 whitespace-nowrap mr-1">Filter:</span>
           {[
             { key: 'all', label: `Semua (${counts.all})` },
             { key: 'regular', label: `⚡ Booth (${counts.regular})` },
-            { key: 'po-senin', label: `📅 Senin (${counts.poSenin})` },
-            { key: 'po-selasa', label: `🗓️ Selasa (${counts.poSelasa})` },
+            ...poSessions.map(sess => ({
+              key: `po-session:${sess.id}`,
+              label: `${sess.icon || '📅'} ${sess.name.replace(/^Hari\s+/i, '')} (${sessionCounts[sess.id] || 0})`,
+            })),
           ].map(item => (
             <button
               key={item.key}
@@ -496,11 +494,11 @@ export default function BaristaQueueView() {
                     <div className="flex items-center gap-2">
                       <span>🗓️</span>
                       <span className="font-bold text-[#2C1810]">
-                        Pre-Order: {order.poSessionName || 'Senin / Selasa'}
+                        Penerimaan PO: {order.poSessionName || 'Rabu / Kamis'}
                       </span>
                     </div>
                     <span className="text-[10px] font-semibold text-stone-600 bg-white px-2 py-0.5 rounded border border-stone-200">
-                      Produksi Sabtu
+                      Pre-Order
                     </span>
                   </div>
                 ) : (

@@ -79,14 +79,25 @@ function doGet(e) {
         rawPoSession === "";
 
       var orderType = isRegularOrder ? "regular" : "po";
-      var poSessionName = isRegularOrder ? "" : "Hari Senin";
-      var poSessionId = isRegularOrder ? null : "hari-senin";
+      var poSessionName = isRegularOrder ? "" : "Hari Rabu";
+      var poSessionId = isRegularOrder ? null : "hari-rabu";
       if (!isRegularOrder) {
-        if (rawPoSession.toLowerCase().indexOf("selasa") !== -1) {
+        var lowerPo = rawPoSession.toLowerCase();
+        if (lowerPo.indexOf("kamis") !== -1) {
+          poSessionName = "Hari Kamis";
+          poSessionId = "hari-kamis";
+        } else if (lowerPo.indexOf("rabu") !== -1) {
+          poSessionName = "Hari Rabu";
+          poSessionId = "hari-rabu";
+        } else if (lowerPo.indexOf("selasa") !== -1) {
           poSessionName = "Hari Selasa";
           poSessionId = "hari-selasa";
+        } else if (lowerPo.indexOf("senin") !== -1) {
+          poSessionName = "Hari Senin";
+          poSessionId = "hari-senin";
         } else if (rawPoSession && rawPoSession !== "-") {
           poSessionName = rawPoSession.split("(")[0].trim();
+          poSessionId = poSessionName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
         }
       }
 

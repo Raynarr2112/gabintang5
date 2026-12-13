@@ -193,7 +193,7 @@ export default function TicketView() {
                 {ticket.orderType === 'po' ? 'Hari Penerimaan PO' : 'Waktu Pesan'}
               </span>
               <span className="font-bold text-rose-600 text-sm">
-                {ticket.orderType === 'po' ? (ticket.poSessionName || 'Senin / Selasa') : formatTime(ticket.timestamp)}
+                {ticket.orderType === 'po' ? (ticket.poSessionName || 'Rabu / Kamis') : formatTime(ticket.timestamp)}
               </span>
             </div>
           </div>
@@ -203,10 +203,10 @@ export default function TicketView() {
             <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200/80 flex items-center justify-between text-xs">
               <div>
                 <span className="text-[10px] font-bold text-rose-600 uppercase tracking-wider block">
-                  Jadwal Pre-Order
+                  Jadwal Penerimaan Pre-Order
                 </span>
                 <span className="font-bold text-icechoco-900">
-                  Diproduksi Sabtu &bull; Diterima {ticket.poSessionName || 'Senin / Selasa'}
+                  Penerimaan {ticket.poSessionName || 'Hari Rabu / Kamis'}
                 </span>
               </div>
               <span className="text-lg">🗓️</span>

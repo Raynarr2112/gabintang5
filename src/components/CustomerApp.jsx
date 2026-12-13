@@ -12,7 +12,12 @@ import OrderModal from './OrderModal';
  * Mendukung URL ?track=SCOOP-XXX untuk pelacakan langsung dari WhatsApp
  */
 export default function CustomerApp() {
-  const { currentView, setCurrentView, setCurrentTicket, orderQueue } = useOrder();
+  const { currentView, setCurrentView, setCurrentTicket, orderQueue, poSettings } = useOrder();
+  const poDaysText =
+    (poSettings?.sessions || [])
+      .map(s => String(s?.name || '').replace(/^Hari\s+/i, '').trim())
+      .filter(Boolean)
+      .join(' / ') || 'Rabu / Kamis';
 
   // Auto-track order if URL contains ?track=SCOOP-XXX
   useEffect(() => {
@@ -56,7 +61,7 @@ export default function CustomerApp() {
             <span>GABINTANG5 &bull; Gabin Ice Cream Artisan</span>
           </div>
           <p className="text-[11px] text-icechoco-500">
-            Open PO Rabu – Jumat &bull; Produksi Sabtu &bull; Ready Senin / Selasa
+            Open Pre-Order &bull; Penerimaan Hari {poDaysText}
           </p>
         </div>
       </footer>

@@ -31,16 +31,27 @@ export default function OrderModal() {
     poSettings,
     orderQueue,
     calculateSlotRemainingQuota,
+    soldOutFlavors,
     getFlavorPrice,
     getToppingPrice,
   } = useOrder();
 
   const isBoothOpen = poSettings?.isBoothActive !== false;
   const isPoOpen = poSettings?.isPoActive !== false;
+  const poDaysShort =
+    (poSettings?.sessions || [])
+      .map(s => String(s?.name || '').replace(/^Hari\s+/i, '').trim())
+      .filter(Boolean)
+      .join('/') || 'Rabu/Kamis';
+  const poDaysSpaced =
+    (poSettings?.sessions || [])
+      .map(s => String(s?.name || '').replace(/^Hari\s+/i, '').trim())
+      .filter(Boolean)
+      .join(' / ') || 'Rabu / Kamis';
 
   const [orderType, setOrderType] = useState(() => (isBoothOpen ? 'regular' : 'po'));
   const [selectedSessionId, setSelectedSessionId] = useState(
-    () => poSettings?.sessions?.[0]?.id || 'hari-senin'
+    () => poSettings?.sessions?.[0]?.id || 'hari-rabu'
   );
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -97,6 +108,11 @@ export default function OrderModal() {
       return;
     }
 
+    if (soldOutFlavors?.includes(recommendedFlavor.id)) {
+      setError('Yah, stok varian rasa ini baru saja habis! Silakan pilih varian rasa lainnya.');
+      return;
+    }
+
     if (effectiveOrderType === 'po') {
       const remaining = calculateSlotRemainingQuota(selectedSessionId, orderQueue, poSettings);
       if (remaining <= 0) {
@@ -119,9 +135,9 @@ export default function OrderModal() {
         paymentMethod,
         notes,
         orderType: effectiveOrderType,
-        poSessionId: effectiveOrderType === 'po' ? (activeSession?.id || 'hari-senin') : null,
-        poSessionName: effectiveOrderType === 'po' ? (activeSession?.name || 'Hari Senin') : '',
-        poTimeRange: effectiveOrderType === 'po' ? (activeSession?.timeRange || 'Pengambilan / Pengiriman Hari Senin') : '',
+        poSessionId: effectiveOrderType === 'po' ? (activeSession?.id || 'hari-rabu') : null,
+        poSessionName: effectiveOrderType === 'po' ? (activeSession?.name || 'Hari Rabu') : '',
+        poTimeRange: effectiveOrderType === 'po' ? (activeSession?.timeRange || 'Penerimaan Hari Rabu') : '',
         proofImageUrl: paymentMethod === 'qris' ? proofImage : null,
       });
       setIsSubmitting(false);
@@ -287,7 +303,7 @@ export default function OrderModal() {
                           ? 'bg-[#C83E4D] text-white'
                           : 'bg-rose-50 text-[#C83E4D] border border-rose-200'
                       }`}>
-                        Senin/Selasa
+                        {poDaysShort}
                       </span>
                     )}
                   </div>
@@ -295,7 +311,7 @@ export default function OrderModal() {
                     effectiveOrderType === 'po' ? 'text-stone-300' : 'text-stone-500'
                   }`}>
                     {isPoOpen
-                      ? 'Produksi Sabtu, siap Senin / Selasa'
+                      ? `Penerimaan Hari ${poDaysSpaced}`
                       : 'Sesi Pre-Order sedang ditutup'}
                   </p>
                 </button>
@@ -322,9 +338,6 @@ export default function OrderModal() {
                 <div className="flex items-center justify-between">
                   <span className="font-fredoka font-bold text-xs text-[#2C1810]">
                     Pilih Hari Penerimaan PO:
-                  </span>
-                  <span className="text-[10px] font-semibold text-stone-500">
-                    Produksi Hari Sabtu
                   </span>
                 </div>
 
@@ -609,7 +622,7 @@ export default function OrderModal() {
                       <a
                         href={`https://wa.me/${adminPhone.replace(/^0/, '62')}?text=${encodeURIComponent(
                           effectiveOrderType === 'po'
-                            ? `Halooo Kak Admin GABINTANG5 yang manis!\n\nAku mau konfirmasi Pre-Order (PO) atas nama ${customerName || 'Pembeli'} sebesar ${formatRupiah(grandTotal)} untuk penerimaan ${activeSession?.name || 'Senin / Selasa'}. Mohon dicek yaa Kak, makasih banyak!`
+                            ? `Halooo Kak Admin GABINTANG5 yang manis!\n\nAku mau konfirmasi Pre-Order (PO) atas nama ${customerName || 'Pembeli'} sebesar ${formatRupiah(grandTotal)} untuk penerimaan ${activeSession?.name || `Hari ${poDaysSpaced}`}. Mohon dicek yaa Kak, makasih banyak!`
                             : `Halooo Kak Admin GABINTANG5 yang manis!\n\nAku mau konfirmasi pesanan Beli Langsung di Booth atas nama ${customerName || 'Pembeli'} sebesar ${formatRupiah(grandTotal)}. Mohon disiapkan yaa Kak, makasih banyak!`
                         )}`}
                         target="_blank"
@@ -634,7 +647,7 @@ export default function OrderModal() {
                   </p>
                   <p className="text-[11px] opacity-90">
                     {effectiveOrderType === 'po'
-                      ? `Siapkan uang pas saat pesanan diberikan pada ${activeSession?.name || 'Hari Senin / Selasa'}.`
+                      ? `Siapkan uang pas saat pesanan diberikan pada ${activeSession?.name || `Hari ${poDaysSpaced}`}.`
                       : `Tunjukkan E-Ticket ke kasir booth dan bayar ${formatRupiah(grandTotal)}.`}
                   </p>
                 </div>

@@ -21,7 +21,12 @@ import {
   SYSTEM_CONFIG_ORDER_CODE,
 } from '../services/orderSync';
 import { playOrderChime } from '../utils/audioAlert';
-import { getPoSettings, savePoSettings, calculateSlotRemainingQuota } from '../utils/poSettings';
+import {
+  getPoSettings,
+  savePoSettings,
+  normalizePoSettings,
+  calculateSlotRemainingQuota,
+} from '../utils/poSettings';
 import {
   PRICE_SETTINGS_KEY,
   getPriceConfig,
@@ -30,6 +35,13 @@ import {
   resolveFlavorPrice,
   resolveToppingPrice,
 } from '../utils/priceSettings';
+import {
+  FLAVOR_STOCKS_KEY,
+  getFlavorStocks,
+  saveFlavorStocks,
+  normalizeFlavorStocks,
+  getFlavorStockStatus,
+} from '../utils/stockSettings';
 
 const OrderContext = createContext();
 
@@ -37,7 +49,7 @@ const STORAGE_KEY = 'scoopmatch_order_queue_v6';
 const DELETED_IDS_KEY = 'scoopmatch_deleted_order_ids_v2';
 const SOLD_OUT_FLAVORS_KEY = 'scoopmatch_sold_out_flavors_v2';
 const SOLD_OUT_TOPPINGS_KEY = 'scoopmatch_sold_out_toppings_v2';
-const PO_SETTINGS_STORAGE_KEY = 'scoopmatch_po_settings_v2';
+const PO_SETTINGS_STORAGE_KEY = 'scoopmatch_po_settings_v3';
 
 function getDeletedOrderIds() {
   try {
@@ -139,6 +151,12 @@ function mapSheetRowToOrder(row, existingOrder = null) {
       ? rawSheetProof
       : null;
 
+  const rawPoName = String(row.po_session_name || '').trim();
+  const resolvedPoName = isRegular ? '' : (rawPoName || 'Hari Rabu');
+  const derivedPoId = resolvedPoName
+    ? resolvedPoName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    : 'hari-rabu';
+
   return {
     orderId: row.order_code,
     customerName: row.customer_name || 'Pelanggan',
@@ -146,9 +164,9 @@ function mapSheetRowToOrder(row, existingOrder = null) {
     paymentMethod: row.payment_method || 'qris',
     paymentStatus: row.payment_status || 'unpaid',
     orderType: isRegular ? 'regular' : 'po',
-    poSessionId: isRegular ? null : (row.po_session_id || 'hari-senin'),
-    poSessionName: isRegular ? '' : (row.po_session_name || 'Hari Senin'),
-    poTimeRange: isRegular ? '' : (existingOrder?.poTimeRange || 'Pengambilan / Pengantaran'),
+    poSessionId: isRegular ? null : (derivedPoId || row.po_session_id || 'hari-rabu'),
+    poSessionName: resolvedPoName,
+    poTimeRange: isRegular ? '' : (existingOrder?.poTimeRange || `Penerimaan ${resolvedPoName}`),
     proofImageUrl: sheetProofImage || existingOrder?.proofImageUrl || null,
     hasProofFlag: Boolean(sheetProofImage || existingOrder?.proofImageUrl || rawSheetProof.toUpperCase() === 'YA'),
     notes: row.notes || '',
@@ -168,8 +186,8 @@ export function OrderProvider({ children }) {
   const [currentView, setCurrentView] = useState('landing');
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
 
-  // Sold Out Stock Management (flavors & toppings)
-  const [soldOutFlavors, setSoldOutFlavors] = useState(() => {
+  // Sold Out Stock Management (manual toggles + per-flavor numeric stock)
+  const [manualSoldOutFlavors, setManualSoldOutFlavors] = useState(() => {
     try {
       const saved = localStorage.getItem(SOLD_OUT_FLAVORS_KEY);
       return saved ? JSON.parse(saved) : [];
@@ -177,6 +195,8 @@ export function OrderProvider({ children }) {
       return [];
     }
   });
+
+  const [flavorStocks, setFlavorStocks] = useState(() => getFlavorStocks());
 
   const [soldOutToppings, setSoldOutToppings] = useState(() => {
     try {
@@ -189,9 +209,9 @@ export function OrderProvider({ children }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(SOLD_OUT_FLAVORS_KEY, JSON.stringify(soldOutFlavors));
+      localStorage.setItem(SOLD_OUT_FLAVORS_KEY, JSON.stringify(manualSoldOutFlavors));
     } catch {}
-  }, [soldOutFlavors]);
+  }, [manualSoldOutFlavors]);
 
   useEffect(() => {
     try {
@@ -199,60 +219,8 @@ export function OrderProvider({ children }) {
     } catch {}
   }, [soldOutToppings]);
 
-  const toggleFlavorSoldOut = (flavorId) => {
-    lastLocalConfigUpdateTimestamp = Date.now();
-    setSoldOutFlavors(prev => {
-      const next = prev.includes(flavorId)
-        ? prev.filter(id => id !== flavorId)
-        : [...prev, flavorId];
-      syncStoreConfigToGoogleSheets({
-        isBoothActive: poSettings?.isBoothActive !== false,
-        isPoActive: poSettings?.isPoActive !== false,
-        soldOutFlavors: next,
-        soldOutToppings,
-        priceConfig,
-      });
-      return next;
-    });
-  };
-
-  const toggleToppingSoldOut = (toppingId) => {
-    lastLocalConfigUpdateTimestamp = Date.now();
-    setSoldOutToppings(prev => {
-      const next = prev.includes(toppingId)
-        ? prev.filter(id => id !== toppingId)
-        : [...prev, toppingId];
-      // Auto-remove from current customization if customer had selected it
-      setCustomization(c => ({
-        ...c,
-        toppings: c.toppings.filter(t => !next.includes(t)),
-      }));
-      syncStoreConfigToGoogleSheets({
-        isBoothActive: poSettings?.isBoothActive !== false,
-        isPoActive: poSettings?.isPoActive !== false,
-        soldOutFlavors,
-        soldOutToppings: next,
-        priceConfig,
-      });
-      return next;
-    });
-  };
-
   // Dynamic Menu & Topping Prices (editable by Admin, synced across devices)
   const [priceConfig, setPriceConfig] = useState(() => getPriceConfig());
-
-  const updatePriceConfig = (newConfig) => {
-    lastLocalConfigUpdateTimestamp = Date.now();
-    const normalized = savePriceConfig(newConfig);
-    setPriceConfig(normalized);
-    syncStoreConfigToGoogleSheets({
-      isBoothActive: poSettings?.isBoothActive !== false,
-      isPoActive: poSettings?.isPoActive !== false,
-      soldOutFlavors,
-      soldOutToppings,
-      priceConfig: normalized,
-    });
-  };
 
   const getFlavorPrice = (flavorId) => resolveFlavorPrice(priceConfig, flavorId);
   const getToppingPrice = (toppingId) => resolveToppingPrice(priceConfig, toppingId);
@@ -272,19 +240,49 @@ export function OrderProvider({ children }) {
   // Current newly placed order for success ticket
   const [currentTicket, setCurrentTicket] = useState(null);
 
-  // 1-Day Pre-Order (PO) event settings
+  // Pre-Order (PO) event settings
   const [poSettings, setPoSettings] = useState(() => getPoSettings());
+
+  const pushGlobalConfig = (overrides = {}) => {
+    const targetPo = overrides.poSettings ?? poSettings;
+    syncStoreConfigToGoogleSheets({
+      isBoothActive: targetPo?.isBoothActive !== false,
+      isPoActive: targetPo?.isPoActive !== false,
+      poSettings: targetPo,
+      soldOutFlavors: overrides.manualSoldOutFlavors ?? manualSoldOutFlavors,
+      soldOutToppings: overrides.soldOutToppings ?? soldOutToppings,
+      flavorStocks: overrides.flavorStocks ?? flavorStocks,
+      priceConfig: overrides.priceConfig ?? priceConfig,
+    });
+  };
+
+  const updatePriceConfig = (newConfig) => {
+    lastLocalConfigUpdateTimestamp = Date.now();
+    const normalized = savePriceConfig(newConfig);
+    setPriceConfig(normalized);
+    pushGlobalConfig({ priceConfig: normalized });
+  };
 
   const updatePoSettings = (newSettings) => {
     lastLocalConfigUpdateTimestamp = Date.now();
-    setPoSettings(newSettings);
-    savePoSettings(newSettings);
-    syncStoreConfigToGoogleSheets({
-      isBoothActive: newSettings.isBoothActive !== false,
-      isPoActive: newSettings.isPoActive !== false,
-      soldOutFlavors,
-      soldOutToppings,
-      priceConfig,
+    const normalized = normalizePoSettings(newSettings);
+    setPoSettings(normalized);
+    savePoSettings(normalized);
+    pushGlobalConfig({ poSettings: normalized });
+  };
+
+  const toggleToppingSoldOut = (toppingId) => {
+    lastLocalConfigUpdateTimestamp = Date.now();
+    setSoldOutToppings(prev => {
+      const next = prev.includes(toppingId)
+        ? prev.filter(id => id !== toppingId)
+        : [...prev, toppingId];
+      setCustomization(c => ({
+        ...c,
+        toppings: c.toppings.filter(t => !next.includes(t)),
+      }));
+      pushGlobalConfig({ soldOutToppings: next });
+      return next;
     });
   };
 
@@ -310,6 +308,78 @@ export function OrderProvider({ children }) {
     }
   }, [orderQueue]);
 
+  // Effective soldOutFlavors combines manual toggles + any flavor whose numeric stock reached 0
+  const soldOutFlavors = FLAVORS.filter(f => {
+    if (manualSoldOutFlavors.includes(f.id)) return true;
+    return getFlavorStockStatus(f.id, flavorStocks, orderQueue).isDepleted;
+  }).map(f => f.id);
+
+  const getFlavorStockInfo = (flavorId) => ({
+    ...getFlavorStockStatus(flavorId, flavorStocks, orderQueue),
+    isManuallySoldOut: manualSoldOutFlavors.includes(flavorId),
+  });
+
+  const toggleFlavorSoldOut = (flavorId) => {
+    lastLocalConfigUpdateTimestamp = Date.now();
+    const isCurrentlyOut = soldOutFlavors.includes(flavorId);
+    let nextManual = manualSoldOutFlavors;
+    let nextStocks = flavorStocks;
+
+    if (isCurrentlyOut) {
+      nextManual = manualSoldOutFlavors.filter(id => id !== flavorId);
+      const stockInfo = getFlavorStockStatus(flavorId, flavorStocks, orderQueue);
+      if (stockInfo.isDepleted) {
+        nextStocks = saveFlavorStocks({
+          ...flavorStocks,
+          [flavorId]: { limit: null, resetAt: Date.now() },
+        });
+        setFlavorStocks(nextStocks);
+      }
+    } else {
+      nextManual = manualSoldOutFlavors.includes(flavorId)
+        ? manualSoldOutFlavors
+        : [...manualSoldOutFlavors, flavorId];
+    }
+
+    setManualSoldOutFlavors(nextManual);
+    pushGlobalConfig({ manualSoldOutFlavors: nextManual, flavorStocks: nextStocks });
+  };
+
+  /**
+   * Restocks or updates numeric limits for specific edited flavors:
+   * updatesMap = { [flavorId]: number | null }
+   * Setting a number sets the active stock from right now (`resetAt: Date.now()`).
+   */
+  const restockFlavors = (updatesMap = {}) => {
+    const entries = Object.entries(updatesMap);
+    if (entries.length === 0) return;
+
+    lastLocalConfigUpdateTimestamp = Date.now();
+    const now = Date.now();
+    const draftStocks = { ...flavorStocks };
+    let nextManual = [...manualSoldOutFlavors];
+
+    entries.forEach(([flavorId, rawLimit]) => {
+      const isUnlimited = rawLimit === null || rawLimit === '' || rawLimit === undefined;
+      const numericLimit = isUnlimited ? null : Math.max(0, Math.round(Number(rawLimit) || 0));
+      draftStocks[flavorId] = {
+        limit: numericLimit,
+        resetAt: now,
+      };
+      if (numericLimit === null || numericLimit > 0) {
+        nextManual = nextManual.filter(id => id !== flavorId);
+      }
+    });
+
+    const normalizedStocks = saveFlavorStocks(draftStocks);
+    setFlavorStocks(normalizedStocks);
+    setManualSoldOutFlavors(nextManual);
+    pushGlobalConfig({
+      manualSoldOutFlavors: nextManual,
+      flavorStocks: normalizedStocks,
+    });
+  };
+
   // Real-time cross-tab synchronization via window 'storage' event (instant update across tabs without refresh)
   useEffect(() => {
     const handleStorageChange = (e) => {
@@ -330,7 +400,7 @@ export function OrderProvider({ children }) {
         }
       } else if (e.key === SOLD_OUT_FLAVORS_KEY) {
         try {
-          setSoldOutFlavors(e.newValue ? JSON.parse(e.newValue) : []);
+          setManualSoldOutFlavors(e.newValue ? JSON.parse(e.newValue) : []);
         } catch {}
       } else if (e.key === SOLD_OUT_TOPPINGS_KEY) {
         try {
@@ -343,6 +413,10 @@ export function OrderProvider({ children }) {
       } else if (e.key === PRICE_SETTINGS_KEY) {
         try {
           setPriceConfig(getPriceConfig());
+        } catch {}
+      } else if (e.key === FLAVOR_STOCKS_KEY) {
+        try {
+          setFlavorStocks(getFlavorStocks());
         } catch {}
       }
     };
@@ -422,23 +496,23 @@ export function OrderProvider({ children }) {
             setPoSettings(prevPo => {
               const nextBooth = parsedConfig.isBoothActive !== false;
               const nextPo = parsedConfig.isPoActive !== false;
-              if (
-                (prevPo.isBoothActive !== false) === nextBooth &&
-                (prevPo.isPoActive !== false) === nextPo
-              ) {
-                return prevPo;
-              }
-              const updatedPo = {
+              const mergedPo = normalizePoSettings({
                 ...prevPo,
+                ...(parsedConfig.poSettings && typeof parsedConfig.poSettings === 'object'
+                  ? parsedConfig.poSettings
+                  : {}),
                 isBoothActive: nextBooth,
                 isPoActive: nextPo,
-              };
-              savePoSettings(updatedPo);
-              return updatedPo;
+              });
+              if (JSON.stringify(prevPo) === JSON.stringify(mergedPo)) {
+                return prevPo;
+              }
+              savePoSettings(mergedPo);
+              return mergedPo;
             });
 
             if (Array.isArray(parsedConfig.soldOutFlavors)) {
-              setSoldOutFlavors(prev =>
+              setManualSoldOutFlavors(prev =>
                 JSON.stringify(prev) === JSON.stringify(parsedConfig.soldOutFlavors)
                   ? prev
                   : parsedConfig.soldOutFlavors
@@ -450,6 +524,16 @@ export function OrderProvider({ children }) {
                   ? prev
                   : parsedConfig.soldOutToppings
               );
+            }
+            if (parsedConfig.flavorStocks && typeof parsedConfig.flavorStocks === 'object') {
+              const incomingStocks = normalizeFlavorStocks(parsedConfig.flavorStocks);
+              setFlavorStocks(prev => {
+                if (JSON.stringify(prev) === JSON.stringify(incomingStocks)) {
+                  return prev;
+                }
+                saveFlavorStocks(incomingStocks);
+                return incomingStocks;
+              });
             }
             if (parsedConfig.priceConfig && typeof parsedConfig.priceConfig === 'object') {
               const incomingPrices = normalizePriceConfig(parsedConfig.priceConfig);
@@ -771,6 +855,9 @@ export function OrderProvider({ children }) {
         soldOutToppings,
         toggleFlavorSoldOut,
         toggleToppingSoldOut,
+        flavorStocks,
+        getFlavorStockInfo,
+        restockFlavors,
         poSettings,
         updatePoSettings,
         calculateSlotRemainingQuota,
